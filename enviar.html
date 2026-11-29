@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#bf2b26">
+<title>Recado pra Lívia</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root { --papel:#17130f; --papel2:#221c16; --tinta:#f2e6c9; --fraca:#c4b49a; --verm:#e5544d; --ok:#8db574; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; min-height:100vh; background:var(--papel); color:var(--tinta);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size:16px; }
+  main { max-width:520px; margin:0 auto; padding:24px 16px 40px; }
+  h1 { font-size:26px; margin:4px 0 18px; }
+  label { display:block; font-weight:700; margin:14px 0 6px; }
+  input, textarea { width:100%; font:inherit; font-size:16px; color:var(--tinta); background:var(--papel2);
+         border:2px solid #4a3f33; border-radius:12px; padding:12px; }
+  textarea { min-height:140px; resize:vertical; }
+  button { width:100%; margin-top:16px; padding:15px; font:inherit; font-weight:800; font-size:17px;
+           border:0; border-radius:12px; background:var(--verm); color:#fff; }
+  button:disabled { opacity:.6; }
+  .link { background:none; color:var(--fraca); font-weight:600; font-size:14px; margin-top:22px; padding:6px; text-decoration:underline; }
+  .msg { margin-top:14px; padding:12px; border-radius:12px; display:none; }
+  .msg.ok { display:block; background:rgba(141,181,116,.15); color:var(--ok); }
+  .msg.erro { display:block; background:rgba(229,84,77,.15); color:var(--verm); }
+  .fraca { color:var(--fraca); font-size:14px; line-height:1.45; }
+</style>
+</head>
+<body>
+<main>
+  <!-- 1ª vez: colar a chave (fica só neste celular) -->
+  <section id="config" hidden>
+    <h1>Configurar 🔑</h1>
+    <p class="fraca">Cole aqui a chave <b>github_pat_…</b> que você criou no GitHub (a "botao-livia").
+      Ela fica guardada só neste celular e nunca vai para o site.</p>
+    <label for="chave">Chave</label>
+    <input id="chave" type="password" autocomplete="off" placeholder="github_pat_...">
+    <button id="salvar">Salvar</button>
+  </section>
+
+  <!-- dia a dia -->
+  <section id="envio" hidden>
+    <h1>Recado pra Lívia 💛</h1>
+    <label for="titulo">Título</label>
+    <input id="titulo" maxlength="60" value="Rafael 💛">
+    <label for="texto">Mensagem</label>
+    <textarea id="texto" maxlength="300" placeholder="Escreve aqui o que vai aparecer no celular dela"></textarea>
+    <button id="enviar">Enviar 💌</button>
+    <div id="msg" class="msg" role="status"></div>
+    <button id="trocar" class="link">Trocar a chave</button>
+  </section>
+</main>
+<script>
+(() => {
+  const API = "https://api.github.com/repos/dantasrafael286-beep/livia-enem/actions/workflows/lembretes.yml/dispatches";
+  const K_CHAVE = "recado-livia-chave", K_TITULO = "recado-livia-titulo";
+  const $ = (id) => document.getElementById(id);
+  const ler = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const gravar = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+
+  function tela() {
+    const tem = !!ler(K_CHAVE);
+    $("config").hidden = tem;
+    $("envio").hidden = !tem;
+    if (tem) { const t = ler(K_TITULO); if (t) $("titulo").value = t; $("texto").focus(); }
+  }
+  function aviso(tipo, txt) { const m = $("msg"); m.className = "msg " + tipo; m.textContent = txt; }
+
+  $("salvar").onclick = () => {
+    const v = $("chave").value.trim();
+    if (!/^(github_pat_|ghp_)/.test(v)) { alert("Essa não parece a chave do GitHub (começa com github_pat_)."); return; }
+    gravar(K_CHAVE, v); $("chave").value = ""; tela();
+  };
+  $("trocar").onclick = () => { if (confirm("Apagar a chave deste celular?")) { gravar(K_CHAVE, ""); tela(); } };
+
+  $("enviar").onclick = async () => {
+    const titulo = $("titulo").value.trim() || "Rafael 💛";
+    const texto = $("texto").value.trim();
+    if (!texto) { aviso("erro", "Escreve a mensagem primeiro 🙂"); return; }
+    const b = $("enviar"); b.disabled = true; b.textContent = "Enviando…";
+    try {
+      const r = await fetch(API, {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + ler(K_CHAVE), "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
+        body: JSON.stringify({ ref: "main", inputs: { titulo, mensagem: texto } })
+      });
+      if (r.status === 204) {
+        gravar(K_TITULO, titulo); $("texto").value = "";
+        aviso("ok", "Enviado 💛 Chega no celular dela em uns 30 segundos.");
+      } else if (r.status === 401) {
+        aviso("erro", "Chave inválida ou vencida (401). Toque em \"Trocar a chave\" e cole uma nova.");
+      } else if (r.status === 403 || r.status === 404) {
+        aviso("erro", "A chave não tem permissão (" + r.status + "). Ela precisa de Actions: Read and write no livia-enem.");
+      } else {
+        aviso("erro", "Não foi (erro " + r.status + "). Tenta de novo daqui a pouco.");
+      }
+    } catch (e) {
+      aviso("erro", "Sem internet? Não consegui falar com o GitHub.");
+    } finally {
+      b.disabled = false; b.textContent = "Enviar 💌";
+    }
+  };
+  tela();
+})();
+</script>
+</body>
+</html>
