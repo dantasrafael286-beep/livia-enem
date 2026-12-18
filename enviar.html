@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#bf2b26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recado Lívia">
 <title>Recado pra Lívia</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
-  :root { --papel:#17130f; --papel2:#221c16; --tinta:#f2e6c9; --fraca:#c4b49a; --verm:#e5544d; --ok:#8db574; color-scheme: dark; }
+  :root { --papel:#17130f; --papel2:#221c16; --tinta:#f2e6c9; --fraca:#c4b49a; --verm:#e5544d; --sol:#f0b54a; --ok:#8db574; color-scheme: dark; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin:0; min-height:100vh; background:var(--papel); color:var(--tinta);
@@ -17,17 +20,23 @@
   main { max-width:520px; margin:0 auto; padding:24px 16px 40px; }
   h1 { font-size:26px; margin:4px 0 18px; }
   label { display:block; font-weight:700; margin:14px 0 6px; }
-  input, textarea { width:100%; font:inherit; font-size:16px; color:var(--tinta); background:var(--papel2);
+  input, textarea, select { width:100%; font:inherit; font-size:16px; color:var(--tinta); background:var(--papel2);
          border:2px solid #4a3f33; border-radius:12px; padding:12px; }
-  textarea { min-height:140px; resize:vertical; }
+  textarea { min-height:130px; resize:vertical; }
   button { width:100%; margin-top:16px; padding:15px; font:inherit; font-weight:800; font-size:17px;
-           border:0; border-radius:12px; background:var(--verm); color:#fff; }
-  button:disabled { opacity:.6; }
+           border:0; border-radius:12px; background:var(--verm); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .atalhos { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+  .atalho { width:auto; margin:0; padding:9px 13px; font-size:14px; font-weight:700;
+            background:var(--papel2); color:var(--sol); border:1.5px solid #5c4b34; border-radius:999px; }
   .link { background:none; color:var(--fraca); font-weight:600; font-size:14px; margin-top:22px; padding:6px; text-decoration:underline; }
-  .msg { margin-top:14px; padding:12px; border-radius:12px; display:none; }
+  .msg { margin-top:14px; padding:12px; border-radius:12px; display:none; line-height:1.45; }
   .msg.ok { display:block; background:rgba(141,181,116,.15); color:var(--ok); }
   .msg.erro { display:block; background:rgba(229,84,77,.15); color:var(--verm); }
-  .fraca { color:var(--fraca); font-size:14px; line-height:1.45; }
+  .fraca { color:var(--fraca); font-size:14px; line-height:1.5; }
+  .passo { background:var(--papel2); border:1.5px solid #4a3f33; border-radius:12px; padding:12px 14px; margin:12px 0; font-size:14px; line-height:1.55; color:var(--fraca); }
+  .passo a { color:var(--sol); font-weight:700; }
+  .passo ol { margin:6px 0 0; padding-left:18px; }
 </style>
 </head>
 <body>
@@ -35,8 +44,16 @@
   <!-- 1ª vez: colar a chave (fica só neste celular) -->
   <section id="config" hidden>
     <h1>Configurar 🔑</h1>
-    <p class="fraca">Cole aqui a chave <b>github_pat_…</b> que você criou no GitHub (a "botao-livia").
-      Ela fica guardada só neste celular e nunca vai para o site.</p>
+    <p class="fraca">Cole aqui a chave <b>github_pat_…</b> do GitHub. Ela fica guardada <b>só neste celular</b> e nunca vai para o site.</p>
+    <div class="passo">
+      <b>Como gerar a chave (só 1 vez):</b>
+      <ol>
+        <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a> na conta <b>dantasrafael286-beep</b>.</li>
+        <li>Em <b>Repository access</b>, escolha <b>Only select repositories → livia-enem</b>.</li>
+        <li>Em <b>Repository permissions</b>, marque <b>Actions: Read and write</b>.</li>
+        <li>Toque em <b>Generate token</b>, copie e cole abaixo.</li>
+      </ol>
+    </div>
     <label for="chave">Chave</label>
     <input id="chave" type="password" autocomplete="off" placeholder="github_pat_...">
     <button id="salvar">Salvar</button>
@@ -45,10 +62,19 @@
   <!-- dia a dia -->
   <section id="envio" hidden>
     <h1>Recado pra Lívia 💛</h1>
+    <div class="atalhos">
+      <button type="button" class="atalho" id="preset-carta">💌 Avisar da carta "Lívia..."</button>
+      <button type="button" class="atalho" id="preset-normal">💛 Recado normal</button>
+    </div>
     <label for="titulo">Título</label>
     <input id="titulo" maxlength="60" value="Rafael 💛">
     <label for="texto">Mensagem</label>
     <textarea id="texto" maxlength="300" placeholder="Escreve aqui o que vai aparecer no celular dela"></textarea>
+    <label for="url">Ao tocar na notificação, abrir em</label>
+    <select id="url">
+      <option value="./#hoje">Tela inicial do app</option>
+      <option value="./#cartas">Aba de Cartas 💌</option>
+    </select>
     <button id="enviar">Enviar 💌</button>
     <div id="msg" class="msg" role="status"></div>
     <button id="trocar" class="link">Trocar a chave</button>
@@ -70,6 +96,20 @@
   }
   function aviso(tipo, txt) { const m = $("msg"); m.className = "msg " + tipo; m.textContent = txt; }
 
+  $("preset-carta").onclick = () => {
+    $("titulo").value = "Rafa 💌";
+    $("texto").value = "O Rafa fez uma carta para você no app, veja!!";
+    $("url").value = "./#cartas";
+    aviso("ok", "Preenchido! Confere o texto e toque em Enviar 💌 quando quiser mandar.");
+  };
+  $("preset-normal").onclick = () => {
+    $("titulo").value = ler(K_TITULO) || "Rafael 💛";
+    $("texto").value = "";
+    $("url").value = "./#hoje";
+    $("msg").className = "msg";
+    $("texto").focus();
+  };
+
   $("salvar").onclick = () => {
     const v = $("chave").value.trim();
     if (!/^(github_pat_|ghp_)/.test(v)) { alert("Essa não parece a chave do GitHub (começa com github_pat_)."); return; }
@@ -80,17 +120,18 @@
   $("enviar").onclick = async () => {
     const titulo = $("titulo").value.trim() || "Rafael 💛";
     const texto = $("texto").value.trim();
+    const url = $("url").value || "./#hoje";
     if (!texto) { aviso("erro", "Escreve a mensagem primeiro 🙂"); return; }
     const b = $("enviar"); b.disabled = true; b.textContent = "Enviando…";
     try {
       const r = await fetch(API, {
         method: "POST",
         headers: { "Authorization": "Bearer " + ler(K_CHAVE), "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
-        body: JSON.stringify({ ref: "main", inputs: { titulo, mensagem: texto } })
+        body: JSON.stringify({ ref: "main", inputs: { titulo, mensagem: texto, url } })
       });
       if (r.status === 204) {
         gravar(K_TITULO, titulo); $("texto").value = "";
-        aviso("ok", "Enviado 💛 Chega no celular dela em uns 30 segundos.");
+        aviso("ok", "Enviado 💛 Chega no celular dela em uns 20 a 30 segundos.");
       } else if (r.status === 401) {
         aviso("erro", "Chave inválida ou vencida (401). Toque em \"Trocar a chave\" e cole uma nova.");
       } else if (r.status === 403 || r.status === 404) {

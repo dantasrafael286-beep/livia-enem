@@ -1,5 +1,5 @@
 // Service worker: funciona offline e recebe os lembretes.
-const VERSAO = "missao-enem-v12";
+const VERSAO = "missao-enem-v13";
 const ARQUIVOS = [
   "./", "index.html", "styles.css", "config.js", "data.js", "comum.js", "app.js",
   "questoes/mt.js", "questoes/cn.js", "questoes/ch.js", "questoes/lc.js", "tri.js", "provas/recentes.js",
@@ -59,7 +59,9 @@ self.addEventListener("notificationclick", (e) => {
   const alvo = new URL(e.notification.data && e.notification.data.url || "./#hoje", self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
     for (const c of cs) {
-      if (c.url.startsWith(self.registration.scope)) { c.navigate(alvo); return c.focus(); }
+      if (c.url.startsWith(self.registration.scope)) {
+        return (c.navigate ? c.navigate(alvo).catch(() => c) : Promise.resolve(c)).then((nc) => (nc || c).focus());
+      }
     }
     return self.clients.openWindow(alvo);
   }));

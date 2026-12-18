@@ -198,6 +198,15 @@ nav.abas a[aria-current=page]::before{content:"";position:absolute;top:-3px;left
 @keyframes subir{from{transform:translateY(40px);opacity:0}}
 .carta-aberta{background:var(--papel-3);border:2px solid var(--tinta);padding:20px 18px;margin-top:12px;font-size:17px;line-height:1.6;white-space:pre-line;position:relative}
 .carta-aberta::after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,var(--vermelho) 0 12px,var(--sol) 12px 24px)}
+.carta-mini.especial{border-color:var(--vermelho);box-shadow:4px 4px 0 var(--vermelho)}
+.carta-pedido{text-align:center;padding:30px 18px 22px;border:3px solid var(--vermelho);box-shadow:4px 4px 0 var(--sol)}
+.pedido-coracao{animation:batida 1.3s ease-in-out infinite}
+@keyframes batida{0%,100%{transform:scale(1)}25%{transform:scale(1.16)}45%{transform:scale(1)}65%{transform:scale(1.12)}}
+.pedido-texto{font-family:"Alfa Slab One",Georgia,serif;font-size:clamp(34px,10.5vw,52px);line-height:1.12;color:var(--vermelho);text-wrap:balance;margin:10px 0 18px;letter-spacing:.01em}
+.btn.pedido-sim{background:var(--vermelho);color:#fff;border-color:var(--tinta);box-shadow:4px 4px 0 var(--sombra);font-size:18px;padding:14px 18px}
+.btn.pedido-sim:active{box-shadow:1px 1px 0 var(--sombra)}
+.pedido-aceito{text-align:center;margin-top:14px;padding:14px;border:2px dashed var(--vermelho);background:var(--papel-3);animation:subir .25s ease}
+.pedido-aceito-emoji{font-size:38px;margin-bottom:6px}
 .assinatura{font-family:"Alfa Slab One",serif;text-align:right;margin-top:14px;color:var(--vermelho)}
 .envelope-anim{font-size:64px;text-align:center;animation:balanca 1s ease-in-out}
 @keyframes balanca{0%{transform:scale(.4) rotate(-12deg)}60%{transform:scale(1.15) rotate(6deg)}100%{transform:scale(1)}}

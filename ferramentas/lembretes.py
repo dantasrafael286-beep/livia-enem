@@ -108,6 +108,7 @@ def main():
             return
         titulo, corpo = msg
     titulo = titulo or "Missão ENEM"
+    url_alvo = (os.environ.get("URL_ALVO") or "").strip() or "./#hoje"
 
     # os códigos dos aparelhos ficam só no secret (não vão para o repositório público)
     subs = list({s["endpoint"]: s for s in assinaturas(os.environ.get("PUSH_SUBS"))}.values())
@@ -141,7 +142,7 @@ def main():
             webpush(
                 subscription_info=sub,
                 # tag única: uma notificação nova não apaga a anterior que ela ainda não viu
-                data=json.dumps({"title": titulo, "body": corpo, "url": "./#hoje", "tag": f"m{int(agora.timestamp())}"}, ensure_ascii=False),
+                data=json.dumps({"title": titulo, "body": corpo, "url": url_alvo, "tag": f"m{int(agora.timestamp())}"}, ensure_ascii=False),
                 vapid_private_key=vapid,
                 vapid_claims={"sub": "https://github.com"},
                 ttl=6 * 3600,

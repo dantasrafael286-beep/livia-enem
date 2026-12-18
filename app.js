@@ -271,34 +271,43 @@
   let PACOTE = null; // arquivo cifrado
   let CARTAS = null; // cartas decifradas
   let cartasCarregando = true;
+  let buscandoCartas = false;
   let filaNovas = [];
 
   async function carregarCartas() {
+    if (buscandoCartas) return;
+    buscandoCartas = true;
     try {
-      const r = await fetch("cartas.enc.json", { cache: "no-cache" });
-      if (r.ok) PACOTE = await r.json();
-    } catch (e) { /* sem cartas ainda */ }
-    if (PACOTE && S.cartas.chave) {
       try {
-        const chave = await Comum.importar(S.cartas.chave);
-        CARTAS = (await Comum.decifrar(PACOTE, chave)).cartas || [];
-      } catch (e) {
-        S.cartas.chave = null; // cartas recriadas com outra resposta
-        salvar({ semCartas: true });
+        const r = await fetch("cartas.enc.json", { cache: "no-cache" });
+        if (r.ok) PACOTE = await r.json();
+      } catch (e) { /* sem cartas ainda */ }
+      let decifradas = null;
+      if (PACOTE && S.cartas.chave) {
+        try {
+          const chave = await Comum.importar(S.cartas.chave);
+          decifradas = (await Comum.decifrar(PACOTE, chave)).cartas || [];
+        } catch (e) {
+          S.cartas.chave = null; // cartas recriadas com outra resposta
+          salvar({ semCartas: true });
+        }
       }
+      if (PACOTE && !decifradas && PACOTE.auto) {
+        // sem pergunta secreta: destranca sozinho
+        try {
+          const chave = await Comum.derivar(PACOTE.auto, PACOTE.salt, PACOTE.iter);
+          decifradas = (await Comum.decifrar(PACOTE, chave)).cartas || [];
+          S.cartas.chave = await Comum.exportar(chave);
+          salvar({ semCartas: true });
+        } catch (e) { /* arquivo corrompido: a aba Cartas mostra a pergunta */ }
+      }
+      if (decifradas) CARTAS = decifradas;
+      cartasCarregando = false;
+      checarCartas();
+      render();
+    } finally {
+      buscandoCartas = false;
     }
-    if (PACOTE && !CARTAS && PACOTE.auto) {
-      // sem pergunta secreta: destranca sozinho
-      try {
-        const chave = await Comum.derivar(PACOTE.auto, PACOTE.salt, PACOTE.iter);
-        CARTAS = (await Comum.decifrar(PACOTE, chave)).cartas || [];
-        S.cartas.chave = await Comum.exportar(chave);
-        salvar({ semCartas: true });
-      } catch (e) { /* arquivo corrompido: a aba Cartas mostra a pergunta */ }
-    }
-    cartasCarregando = false;
-    checarCartas();
-    render();
   }
 
   function progresso(c) {
@@ -327,6 +336,11 @@
       }
     }
     if (mudou) {
+      // coloca cartas especiais (ex: pedido) na frente da fila
+      filaNovas.sort((a, b) => {
+        const ca = CARTAS.find((x) => x.id === a), cb = CARTAS.find((x) => x.id === b);
+        return (cb && cb.estilo === "pedido" ? 1 : 0) - (ca && ca.estilo === "pedido" ? 1 : 0);
+      });
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
       setTimeout(mostrarNovaCarta, 350);
     }
@@ -337,12 +351,14 @@
     if (!id) return;
     const c = CARTAS.find((x) => x.id === id);
     if (!c || S.cartas.lidas[id]) return mostrarNovaCarta();
-    confete();
+    const especial = c.estilo === "pedido";
+    confete(especial);
     abrirModal(`
-      <div class="envelope-anim" aria-hidden="true">💌</div>
-      <h2 style="text-align:center">Carta nova!</h2>
-      <p class="muted" style="text-align:center">${esc(C.autor)} deixou uma coisa pra você.</p>
-      <div class="linha-btns"><button class="btn" data-acao="abrir-carta" data-id="${esc(id)}">Abrir agora</button>
+      <div class="envelope-anim" aria-hidden="true">${especial ? "💌" : "💌"}</div>
+      <div class="eyebrow" style="text-align:center">Carta nova!</div>
+      <h2 style="text-align:center;margin-top:4px">${esc(c.titulo || "Carta nova!")}</h2>
+      <p class="muted" style="text-align:center">${esc(C.autor)} deixou uma carta ${especial ? "especial " : ""}pra você.</p>
+      <div class="linha-btns"><button class="btn${especial ? " pedido-sim" : ""}" data-acao="abrir-carta" data-id="${esc(id)}">Abrir agora</button>
       <button class="btn ghost" data-acao="fechar-modal">Depois</button></div>`);
   }
 
@@ -1632,12 +1648,21 @@
         </form>`;
     }
     const lib = CARTAS.filter((c) => S.cartas.liberadas[c.id]).length;
-    const ordem = CARTAS.slice().sort((a, b) => (!!S.cartas.liberadas[b.id] - !!S.cartas.liberadas[a.id]));
+    const ordem = CARTAS.slice().sort((a, b) => {
+      const na = !!S.cartas.liberadas[a.id] && !S.cartas.lidas[a.id];
+      const nb = !!S.cartas.liberadas[b.id] && !S.cartas.lidas[b.id];
+      if (nb !== na) return nb - na;
+      const ea = !!S.cartas.liberadas[a.id] && a.estilo === "pedido";
+      const eb = !!S.cartas.liberadas[b.id] && b.estilo === "pedido";
+      if (eb !== ea) return eb - ea;
+      return !!S.cartas.liberadas[b.id] - !!S.cartas.liberadas[a.id];
+    });
     const minis = ordem.map((c) => {
       const aberta = !!S.cartas.liberadas[c.id];
       if (aberta) {
         const nova = !S.cartas.lidas[c.id];
-        return `<button class="carta-mini${nova ? " nova" : ""}" data-acao="abrir-carta" data-id="${esc(c.id)}"><span class="selo-c">${nova ? "!" : "♥"}</span><b>${esc(c.titulo || "Carta")}</b><small>${nova ? "Nova! Toque pra abrir" : "Ler de novo"}</small></button>`;
+        const especial = c.estilo === "pedido";
+        return `<button class="carta-mini${nova ? " nova" : ""}${especial ? " especial" : ""}" data-acao="abrir-carta" data-id="${esc(c.id)}"><span class="selo-c">${nova ? (especial ? "❤️" : "!") : (especial ? "❤️" : "♥")}</span><b>${esc(c.titulo || "Carta")}</b><small>${nova ? "Nova! Toque pra abrir" : "Ler de novo"}</small></button>`;
       }
       const p = progresso(c.cond);
       return `<div class="carta-mini trancada"><span class="selo-c">🔒</span><small>${esc(descrever(c.cond))}</small>${p.alvo ? `<div class="barrinha"><i style="width:${(100 * p.atual) / p.alvo}%"></i></div>` : ""}</div>`;
@@ -1792,31 +1817,48 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.remove(), 2800);
   }
-  function confete() {
+  let confeteRaf = null;
+  function confete(romantico) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (confeteRaf) cancelAnimationFrame(confeteRaf);
     const cv = document.getElementById("confete");
     const ctx = cv.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
     cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
     ctx.scale(dpr, dpr);
-    const cores = ["#bf2b26", "#e0a02c", "#4c6b3c", "#2f5d70", "#f2e6c9"];
-    const ps = Array.from({ length: 110 }, () => ({
-      x: innerWidth / 2 + (Math.random() - 0.5) * 80, y: innerHeight * 0.35,
-      vx: (Math.random() - 0.5) * 11, vy: -Math.random() * 11 - 4,
+    const cores = romantico
+      ? ["#bf2b26", "#e5544d", "#ff6b8b", "#e0a02c", "#f2e6c9"]
+      : ["#bf2b26", "#e0a02c", "#4c6b3c", "#2f5d70", "#f2e6c9"];
+    const qtd = romantico ? 150 : 110;
+    const ps = Array.from({ length: qtd }, () => ({
+      x: innerWidth / 2 + (Math.random() - 0.5) * (romantico ? 180 : 80), y: innerHeight * 0.35,
+      vx: (Math.random() - 0.5) * (romantico ? 14 : 11), vy: -Math.random() * (romantico ? 13 : 11) - 4,
       r: Math.random() * 6 + 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3,
       c: cores[Math.floor(Math.random() * cores.length)],
+      heart: !!romantico && Math.random() < 0.35,
     }));
     let frames = 0;
     (function passo() {
       ctx.clearRect(0, 0, innerWidth, innerHeight);
       for (const p of ps) {
-        p.vy += 0.32; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        p.vy += 0.28; p.x += p.vx; p.y += p.vy; p.a += p.va;
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
-        ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+        if (p.heart) {
+          ctx.font = `${Math.round(p.r * 2.2)}px sans-serif`;
+          ctx.fillText("♥", -p.r, p.r / 2);
+        } else {
+          ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2);
+        }
+        ctx.restore();
       }
-      if (++frames < 150) requestAnimationFrame(passo);
-      else ctx.clearRect(0, 0, innerWidth, innerHeight);
+      if (++frames < (romantico ? 190 : 150)) confeteRaf = requestAnimationFrame(passo);
+      else { confeteRaf = null; ctx.clearRect(0, 0, innerWidth, innerHeight); }
     })();
+  }
+  function chuvaDeConfete() {
+    confete(true);
+    setTimeout(() => confete(true), 550);
+    setTimeout(() => confete(true), 1150);
   }
 
   // ---------- lembretes (push) ----------
@@ -1907,14 +1949,50 @@
       const primeira = !S.cartas.lidas[c.id];
       S.cartas.lidas[c.id] = S.cartas.lidas[c.id] || new Date().toISOString();
       salvar({ semCartas: true });
-      if (primeira) confete();
-      abrirModal(`
-        <div class="envelope-anim" aria-hidden="true">💌</div>
-        <h2 style="text-align:center">${esc(c.titulo || "Pra você")}</h2>
-        <div class="carta-aberta">${esc(c.texto)}<div class="assinatura">${esc(c.assinatura || "Com amor, " + C.autor)}</div></div>
-        <div class="linha-btns"><button class="btn full" data-acao="fechar-modal">Fechar</button></div>`);
+      if (c.estilo === "pedido") {
+        confete(true);
+        abrirModal(`
+          <div class="pedido-wrap">
+            <div class="envelope-anim pedido-coracao" aria-hidden="true">❤️</div>
+            <div class="eyebrow" style="text-align:center">${esc(c.titulo || "Lívia...")}</div>
+            <div class="carta-aberta carta-pedido">
+              <div class="pedido-texto">${esc(c.texto)}</div>
+              <div class="assinatura">${esc(c.assinatura || "Com amor, " + C.autor)}</div>
+            </div>
+            <div id="pedido-resp">
+              <div class="linha-btns"><button class="btn pedido-sim full" data-acao="aceitar-pedido" data-id="${esc(c.id)}">Sim! ❤️</button></div>
+              <div class="linha-btns" style="margin-top:8px"><button class="btn ghost full" data-acao="fechar-modal">Fechar</button></div>
+            </div>
+          </div>`);
+      } else {
+        if (primeira) confete();
+        abrirModal(`
+          <div class="envelope-anim" aria-hidden="true">💌</div>
+          <h2 style="text-align:center">${esc(c.titulo || "Pra você")}</h2>
+          <div class="carta-aberta">${esc(c.texto)}<div class="assinatura">${esc(c.assinatura || "Com amor, " + C.autor)}</div></div>
+          <div class="linha-btns"><button class="btn full" data-acao="fechar-modal">Fechar</button></div>`);
+      }
       render();
     },
+    "aceitar-pedido"(el) {
+      S.cartas.pedidoAceito = S.cartas.pedidoAceito || new Date().toISOString();
+      salvar({ semCartas: true });
+      chuvaDeConfete();
+      const box = document.getElementById("pedido-resp");
+      if (box) {
+        box.innerHTML = `
+          <div class="pedido-aceito">
+            <div class="pedido-aceito-emoji" aria-hidden="true">🥰🎉❤️</div>
+            <h3>Aeee!! Te amo demais, meu amor!</h3>
+            <p class="small muted" style="margin:6px 0 0">Você me fez o cara mais feliz do mundo 💛</p>
+            <div class="linha-btns">
+              <button class="btn pedido-sim" data-acao="mais-confete">Mais confete! 🎉</button>
+              <button class="btn ghost" data-acao="fechar-modal">Fechar</button>
+            </div>
+          </div>`;
+      }
+    },
+    "mais-confete"() { chuvaDeConfete(); },
     "fechar-modal"() { fecharModal(); },
     progresso() { abrirProgresso(); },
     async "enviar-progresso"() {
@@ -2233,9 +2311,13 @@
     if (pausa && S.diagPendente) setTimeout(mostrarDiagnostico, 700);
     if (document.getElementById("relogio")) { tickRelogio(); if (!timerRelogio) timerRelogio = setInterval(tickRelogio, 1000); }
   }
-  window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
-  // virou o dia com o app aberto
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { checarCartas(); render(); } });
+  window.addEventListener("hashchange", () => {
+    render();
+    window.scrollTo(0, 0);
+    if ((location.hash || "").startsWith("#cartas")) carregarCartas();
+  });
+  // virou o dia ou voltou pro app: confere cartas novas
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { carregarCartas(); } });
 
   aplicarProtetor();
   render();

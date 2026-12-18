@@ -29,6 +29,10 @@ on:
         description: "Se for a automática: manha ou noite"
         required: false
         default: "manha"
+      url:
+        description: "Onde abrir no app (ex: ./#hoje ou ./#cartas)"
+        required: false
+        default: "./#hoje"
 
 permissions:
   contents: read
@@ -68,6 +72,7 @@ jobs:
           TESTE: ${{ github.event_name == 'push' && '1' || '' }}
           TITULO: ${{ inputs.titulo }}
           MENSAGEM: ${{ inputs.mensagem }}
+          URL_ALVO: ${{ inputs.url }}
       - if: github.event_name == 'schedule' && steps.ja.outputs.cache-hit != 'true'
         run: mkdir -p .enviado && date > .enviado/ok
       - if: github.event_name == 'schedule' && steps.ja.outputs.cache-hit != 'true'
